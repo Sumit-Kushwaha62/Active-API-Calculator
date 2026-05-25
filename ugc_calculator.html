@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>UGC API Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f3f4f6;color:#111827;min-height:100vh}
+
+/* AUTH */
+#auth-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#1e3a8a 0%,#1e4d9a 50%,#1d4ed8 100%)}
+.auth-card{background:#fff;border-radius:16px;padding:40px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,0.2)}
+.auth-logo{text-align:center;margin-bottom:28px}
+.auth-logo h1{font-size:22px;font-weight:800;color:#1e3a8a;margin-top:10px}
+.auth-logo p{font-size:13px;color:#6b7280;margin-top:4px}
+.auth-badge{display:inline-block;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;margin-bottom:16px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px}
+.form-group input{width:100%;padding:11px 14px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:14px;outline:none;transition:border-color .2s}
+.form-group input:focus{border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.1)}
+.btn-login{width:100%;padding:13px;background:#1e3a8a;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:background .2s;margin-top:6px}
+.btn-login:hover{background:#1e40af}
+.auth-error{background:#fef2f2;color:#dc2626;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none}
+
+/* APP */
+#app-screen{display:none;min-height:100vh}
+.topbar{background:#1e3a8a;color:#fff;padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,0.15)}
+.topbar-title{font-weight:700;font-size:16px}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.btn-logout{background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer;transition:background .2s}
+.btn-logout:hover{background:rgba(255,255,255,0.25)}
+
+.container{max-width:860px;margin:0 auto;padding:28px 16px}
+
+/* CARDS */
+.card{background:#fff;border-radius:14px;padding:24px;box-shadow:0 1px 6px rgba(0,0,0,0.08);margin-bottom:20px}
+
+/* MODE SELECT */
+.mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.mode-card{border:2px solid #e5e7eb;border-radius:14px;padding:22px;cursor:pointer;transition:all .2s;background:#fff;text-align:left}
+.mode-card:hover{border-color:#1d4ed8;box-shadow:0 4px 20px rgba(29,78,216,.12)}
+.mode-card.disabled{opacity:.5;cursor:not-allowed}
+.mode-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;font-size:22px}
+.mode-card h3{font-size:16px;font-weight:700;color:#111827;margin-bottom:6px}
+.mode-card p{font-size:13px;color:#6b7280;line-height:1.5}
+.mode-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:600}
+.tag-blue{background:#eff6ff;color:#1d4ed8}
+.tag-purple{background:#f5f3ff;color:#7c3aed}
+.tag-orange{background:#fff7ed;color:#ea580c}
+.coming-badge{display:inline-block;background:#f5f3ff;color:#7c3aed;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;float:right}
+
+/* STEP BAR */
+.stepbar{display:flex;align-items:center;gap:0;margin-bottom:24px;overflow-x:auto;padding-bottom:4px}
+.step-item{display:flex;align-items:center;flex:1;min-width:0}
+.step-item:last-child{flex:none}
+.step-circle{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;transition:all .2s}
+.step-circle.done{background:#22c55e;color:#fff}
+.step-circle.active{background:#1e3a8a;color:#fff}
+.step-circle.todo{background:#e5e7eb;color:#9ca3af}
+.step-label{font-size:12px;margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80px}
+.step-line{flex:1;height:2px;background:#e5e7eb;margin:0 6px;min-width:12px}
+.step-line.done{background:#22c55e}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:13px;font-weight:600;color:#374151}
+.field select,.field input[type=number],.field input[type=text]{padding:10px 12px;border:1.5px solid #e5e7eb;border-radius:9px;font-size:14px;outline:none;transition:border-color .2s;background:#fff;width:100%}
+.field select:focus,.field input:focus{border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.08)}
+.field.full{grid-column:1/-1}
+
+/* SECTION BOXES */
+.section-box{background:#f9fafb;border-radius:12px;padding:18px;margin-bottom:14px;border:1.5px solid #f3f4f6}
+.section-box h3{font-size:14px;font-weight:700;color:#1e3a8a;margin-bottom:4px}
+.section-box .hint{font-size:12px;color:#6b7280;margin-bottom:12px}
+.score-pill{float:right;background:#dbeafe;color:#1d4ed8;font-weight:700;font-size:13px;padding:3px 12px;border-radius:20px}
+
+/* SCORE BUTTONS */
+.score-btn-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.score-btn{padding:8px 14px;border:1.5px solid #e5e7eb;border-radius:8px;background:#fff;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;text-align:center}
+.score-btn:hover{border-color:#1d4ed8;color:#1d4ed8}
+.score-btn.active{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+
+/* ITEM ROWS */
+.item-row{border:1.5px solid #e5e7eb;border-radius:10px;overflow:hidden;margin-bottom:10px;background:#fff}
+.item-row-header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;transition:background .15s}
+.item-row-header:hover{background:#f9fafb}
+.item-num{width:24px;height:24px;border-radius:50%;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-right:10px}
+.item-title-text{font-size:14px;color:#374151;font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item-score-badge{font-size:13px;font-weight:700;color:#1d4ed8;margin-right:10px;flex-shrink:0}
+.btn-remove{background:none;border:none;cursor:pointer;color:#9ca3af;font-size:18px;padding:2px 6px;border-radius:6px;transition:color .2s}
+.btn-remove:hover{color:#ef4444;background:#fef2f2}
+.item-body{padding:14px;border-top:1.5px solid #f3f4f6;background:#fafafa;display:none}
+.item-body.open{display:block}
+.item-body .form-grid{margin-top:0}
+
+.btn-add{width:100%;padding:11px;border:2px dashed #bfdbfe;border-radius:10px;background:none;color:#1d4ed8;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-add:hover{border-color:#1d4ed8;background:#eff6ff}
+
+/* INFO BOX */
+.info-box{background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:12px 14px;font-size:12px;color:#1e40af;display:flex;gap:8px;align-items:flex-start;margin-bottom:14px}
+.info-box.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.info-box.danger{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.info-box.success{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+
+/* SCORE SUMMARY BARS */
+.score-bar{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:12px;margin-bottom:10px}
+.score-bar.blue{background:#eff6ff}
+.score-bar.indigo{background:#f5f3ff}
+.score-bar.green{background:#f0fdf4}
+.score-bar-label{font-size:13px;color:#374151;font-weight:600}
+.score-bar-sub{font-size:11px;color:#6b7280}
+.score-bar-val{font-size:24px;font-weight:900}
+.score-bar.blue .score-bar-val{color:#1d4ed8}
+.score-bar.indigo .score-bar-val{color:#6d28d9}
+.score-bar.green .score-bar-val{color:#16a34a}
+.progress-track{background:rgba(255,255,255,0.6);border-radius:999px;height:5px;margin-top:6px;overflow:hidden;min-width:80px}
+.progress-fill{height:100%;border-radius:999px;transition:width .4s}
+.fill-blue{background:#1d4ed8}
+.fill-indigo{background:#7c3aed}
+.fill-green{background:#16a34a}
+
+/* GRAND TOTAL */
+.grand-total-box{background:#111827;color:#fff;border-radius:14px;padding:28px;text-align:center;margin:20px 0}
+.grand-total-box p{font-size:13px;opacity:.6;margin-bottom:6px}
+.grand-total-box .total-num{font-size:64px;font-weight:900;line-height:1}
+.grand-total-box .total-sub{font-size:12px;opacity:.4;margin-top:8px}
+
+/* NAV */
+.nav-row{display:flex;justify-content:space-between;align-items:center;margin-top:24px;padding-top:18px;border-top:1.5px solid #f3f4f6}
+.btn-back{display:flex;align-items:center;gap:6px;padding:10px 20px;border:1.5px solid #d1d5db;border-radius:9px;background:#fff;font-size:14px;font-weight:600;color:#374151;cursor:pointer;transition:all .2s}
+.btn-back:hover{background:#f9fafb;border-color:#9ca3af}
+.btn-next{display:flex;align-items:center;gap:6px;padding:10px 24px;border:none;border-radius:9px;background:#1e3a8a;color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:background .2s}
+.btn-next:hover{background:#1e40af}
+.btn-pdf{display:flex;align-items:center;gap:6px;padding:10px 24px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:background .2s}
+.btn-pdf:hover{background:#15803d}
+
+/* CAT III TABS */
+.cat3-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.cat3-tab{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .2s}
+.cat3-tab.active{background:#059669;color:#fff}
+.cat3-tab:not(.active){background:#f3f4f6;color:#374151}
+.cat3-tab:not(.active):hover{background:#e5e7eb}
+
+/* CAT2 SECTIONS */
+.cat2-section-title{font-size:14px;font-weight:700;color:#374151;margin-bottom:10px;padding-bottom:6px;border-bottom:1.5px solid #f3f4f6}
+.cat2-cap-note{font-size:11px;color:#6b7280;font-style:italic}
+
+/* PRINT */
+@media print{
+  .topbar,.nav-row,.btn-pdf,.btn-back,.btn-next,.btn-add,.btn-remove,.cat3-tabs{display:none!important}
+  body{background:#fff}
+  .card{box-shadow:none;border:1px solid #e5e7eb}
+  #auth-screen{display:none!important}
+  #app-screen{display:block!important}
+}
+
+@media(max-width:600px){
+  .form-grid{grid-template-columns:1fr}
+  .mode-grid{grid-template-columns:1fr}
+  .grand-total-box .total-num{font-size:48px}
+  .step-label{display:none}
+  .stepbar{gap:4px}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOGIN ═══════════════ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div style="font-size:36px">🎓</div>
+      <h1>Edwin API Calculator</h1>
+      <p>Academic Performance Indicator Tool</p>
+    </div>
+    <div class="auth-badge">Authorized Access Only</div>
+    <div class="auth-error" id="auth-error">Invalid credentials. Please try again.</div>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="login-user" placeholder="Enter username" autocomplete="username"/>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="Enter password" autocomplete="current-password"/>
+    </div>
+    <button class="btn-login" onclick="doLogin()">Sign In</button>
+  </div>
+</div>
+
+<!-- ═══════════════ APP ═══════════════ -->
+<div id="app-screen">
+  <div class="topbar">
+    <div class="topbar-title">Edwin API Calculator</div>
+    <div class="topbar-right">
+      <span id="topbar-info" style="font-size:12px;opacity:.7"></span>
+      <button class="btn-logout" onclick="doLogout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- MODE SELECT -->
+    <div id="view-select">
+      <div class="card">
+        <h2 style="font-size:22px;font-weight:800;color:#111827;margin-bottom:6px">API Score Calculator</h2>
+        <p style="color:#6b7280;font-size:14px;margin-bottom:20px">Select the type of calculation you want to perform</p>
+        <div class="mode-grid">
+          <div class="mode-card" onclick="startUGC()">
+            <div class="mode-icon" style="background:#dbeafe">📐</div>
+            <h3>UGC Standard API</h3>
+            <p>CAS Promotion, Direct Recruitment, or PBAS submission as per UGC regulations.</p>
+            <div class="mode-tags">
+              <span class="tag tag-blue">2010/2013</span>
+              <span class="tag tag-blue">2016</span>
+              <span class="tag tag-blue">2018</span>
+              <span class="tag tag-blue">2025</span>
+            </div>
+          </div>
+
+          
+
+        </div>
+      </div>
+    </div>
+
+    <!-- UGC CALCULATOR -->
+    <div id="view-ugc" style="display:none">
+
+      <!-- Step bar -->
+      <div class="stepbar" id="ugc-stepbar"></div>
+
+      <!-- STEP 0: SETUP -->
+      <div id="step-setup" class="card">
+        <h2 style="font-size:18px;font-weight:700;border-bottom:1.5px solid #f3f4f6;padding-bottom:12px;margin-bottom:18px">Setup — Academic Profile</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label>Regulation Year</label>
+            <select id="f-regulation" onchange="onRegChange()">
+              <option value="2010">2010 / 2013</option>
+              <option value="2016">2016</option>
+              <option value="2018" selected>2018</option>
+              <option value="2025">2025</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Discipline Group</label>
+            <select id="f-discipline">
+              <option value="Science">Science / Engineering / Agriculture / Medical</option>
+              <option value="Arts">Languages / Arts / Humanities / Social Sciences / Commerce</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Current Designation</label>
+            <select id="f-designation" onchange="updateSetupInfo()">
+              <option>Assistant Professor (Stage 1)</option>
+              <option>Assistant Professor (Stage 2)</option>
+              <option>Assistant Professor (Stage 3)</option>
+              <option>Associate Professor</option>
+              <option>Professor</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Institution Type</label>
+            <select id="f-institution">
+              <option>University</option>
+              <option>Constituent College</option>
+              <option>Affiliated College</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label>Purpose</label>
+            <select id="f-purpose">
+              <option>CAS Promotion</option>
+              <option>Direct Recruitment</option>
+              <option>PBAS Submission</option>
+              <option>Eligibility Check</option>
+            </select>
+          </div>
+        </div>
+        <div class="info-box" id="setup-info-box" style="margin-top:14px"></div>
+        <div class="info-box warn" id="reg2025-note" style="display:none;margin-top:8px">
+          ⚠ <strong>UGC 2025:</strong> Category II is not mandatory. Category I minimum is higher. No cap on Cat III sub-categories.
+        </div>
+        <div class="nav-row">
+          <button class="btn-back" onclick="goMode()">← Change Mode</button>
+          <button class="btn-next" onclick="goStep(1)">Next →</button>
+        </div>
+      </div>
+
+      <!-- STEP 1: CAT I -->
+      <div id="step-cat1" class="card" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #f3f4f6;padding-bottom:12px;margin-bottom:18px">
+          <h2 style="font-size:18px;font-weight:700">Category I — Teaching, Learning & Evaluation</h2>
+          <span id="cat1-total-pill" class="score-pill">0 pts</span>
+        </div>
+
+        <div class="section-box">
+          <span class="score-pill" id="c1i-score">0 pts</span>
+          <h3>I(i) — Lectures, Tutorials & Practicals</h3>
+          <div class="hint">Score = (Undertaken ÷ Allotted) × max · Capped at max pts</div>
+          <div class="form-grid">
+            <div class="field"><label>Hours Allotted (per year)</label><input type="number" id="c1-allotted" min="0" placeholder="e.g. 320" oninput="calcCat1()"/></div>
+            <div class="field"><label>Hours Actually Undertaken</label><input type="number" id="c1-undertaken" min="0" placeholder="e.g. 290" oninput="calcCat1()"/></div>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <span class="score-pill" id="c1ii-score">0 pts</span>
+          <h3>I(ii) — Research Supervision</h3>
+          <div class="hint">Max 1 hr/student/week · Score = hours ÷ 10</div>
+          <div class="field"><label>Hours spent on research supervision (per year)</label><input type="number" id="c1-sup" min="0" placeholder="e.g. 120" oninput="calcCat1()"/></div>
+        </div>
+
+        <div class="section-box">
+          <span class="score-pill" id="c1iii-score">0 pts</span>
+          <h3>I(iii) — Teaching Innovation & Course Improvement</h3>
+          <div class="hint">Assessed by screening committee</div>
+          <div class="score-btn-grid" id="c1iii-btns"></div>
+        </div>
+
+        <div class="section-box">
+          <span class="score-pill" id="c1iv-score">0 pts</span>
+          <h3>I(iv) — Examination Duties</h3>
+          <div class="hint">Invigilation + paper setting + evaluation · Score = hours ÷ 10</div>
+          <div class="field"><label>Total hours on exam duties (per year)</label><input type="number" id="c1-exam" min="0" placeholder="e.g. 80" oninput="calcCat1()"/></div>
+        </div>
+
+        <div class="score-bar blue">
+          <div><div class="score-bar-label">Category I Total</div><div class="score-bar-sub" id="c1-min-hint"></div></div>
+          <div style="text-align:right"><div class="score-bar-val" id="c1-total-display">0</div><div style="font-size:12px;color:#6b7280" id="c1-max-hint"></div></div>
+        </div>
+        <div class="info-box danger" id="c1-gap-box" style="display:none"></div>
+
+        <div class="nav-row">
+          <button class="btn-back" onclick="goStep(0)">← Back</button>
+          <button class="btn-next" onclick="goStep(2)">Next →</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: CAT II -->
+      <div id="step-cat2" class="card" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #f3f4f6;padding-bottom:12px;margin-bottom:18px">
+          <h2 style="font-size:18px;font-weight:700">Category II — Co-curricular, Extension & Admin</h2>
+          <span class="score-pill" id="cat2-total-pill">0 / 50 pts</span>
+        </div>
+        <div class="info-box warn" id="cat2-2025-note" style="display:none">ℹ <strong>UGC 2025:</strong> Category II is not mandatory. You may skip this step.</div>
+
+        <!-- Section I -->
+        <div class="cat2-section-title">Section I — Student-Related Co-curricular Activities <span class="cat2-cap-note">(Max 20 pts)</span></div>
+        <div id="cat2-i-items"></div>
+        <button class="btn-add" onclick="addCat2Item('i')">+ Add Section I Activity</button>
+        <div style="height:18px"></div>
+
+        <!-- Section II -->
+        <div class="cat2-section-title">Section II — Organisational / Administrative Roles <span class="cat2-cap-note">(Max 15 pts)</span></div>
+        <div id="cat2-ii-items"></div>
+        <button class="btn-add" onclick="addCat2Item('ii')">+ Add Section II Activity</button>
+        <div style="height:18px"></div>
+
+        <!-- Section III -->
+        <div class="cat2-section-title">Section III — Professional Development <span class="cat2-cap-note">(Max 15 pts)</span></div>
+        <div id="cat2-iii-items"></div>
+        <button class="btn-add" onclick="addCat2Item('iii')">+ Add Section III Activity</button>
+
+        <div style="height:18px"></div>
+        <div class="score-bar indigo">
+          <div><div class="score-bar-label">Category II Total</div><div class="score-bar-sub" id="c2-min-hint"></div></div>
+          <div style="text-align:right"><div class="score-bar-val" id="c2-total-display">0</div><div style="font-size:12px;color:#6b7280">/ 50 pts</div></div>
+        </div>
+
+        <div class="nav-row">
+          <button class="btn-back" onclick="goStep(1)">← Back</button>
+          <button class="btn-next" onclick="goStep(3)">Next →</button>
+        </div>
+      </div>
+
+      <!-- STEP 3: CAT III -->
+      <div id="step-cat3" class="card" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #f3f4f6;padding-bottom:12px;margin-bottom:18px">
+          <h2 style="font-size:18px;font-weight:700">Category III — Research & Academic Contributions</h2>
+          <span class="score-pill" style="background:#d1fae5;color:#065f46" id="cat3-total-pill">0 pts</span>
+        </div>
+
+        <div class="cat3-tabs">
+          <button class="cat3-tab active" onclick="showCat3Tab('papers',this)">Research Papers</button>
+          <button class="cat3-tab" onclick="showCat3Tab('books',this)">Books & Translation</button>
+          <button class="cat3-tab" onclick="showCat3Tab('phd',this)">PhD & Projects</button>
+          <button class="cat3-tab" onclick="showCat3Tab('patents',this)">Patents & Awards</button>
+          <button class="cat3-tab" onclick="showCat3Tab('lectures',this)">Invited Lectures</button>
+        </div>
+
+        <!-- PAPERS -->
+        <div id="cat3-papers">
+          <div class="info-box">ℹ For 2 authors: each gets 70% of base. For 3+ authors: First/Corresponding = 70%, Joint = 30%. Science group scores are 25% higher. Impact Factor from Thomson Reuters / Clarivate only.</div>
+          <div id="papers-list"></div>
+          <button class="btn-add" onclick="addPaper()">+ Add Research Paper</button>
+        </div>
+
+        <!-- BOOKS -->
+        <div id="cat3-books" style="display:none">
+          <div class="info-box">ℹ Scores are per UGC 2018 Appendix II Table 2. Books, chapters, translations, and edited volumes all count.</div>
+          <div id="books-list"></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn-add" style="flex:1" onclick="addBook('book')">+ Add Book / Chapter</button>
+            <button class="btn-add" style="flex:1" onclick="addBook('translation')">+ Add Translation</button>
+          </div>
+        </div>
+
+        <!-- PHD -->
+        <div id="cat3-phd" style="display:none">
+          <div class="info-box">ℹ Ph.D. awarded/submitted and research projects (major ≥ 10L / minor &lt; 10L). Add each individually.</div>
+          <div id="phd-list"></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn-add" style="flex:1" onclick="addPhd('phd')">+ Add PhD / M.Phil.</button>
+            <button class="btn-add" style="flex:1" onclick="addPhd('project')">+ Add Research Project</button>
+          </div>
+        </div>
+
+        <!-- PATENTS -->
+        <div id="cat3-patents" style="display:none">
+          <div class="info-box">ℹ Patents, policy documents, and awards. Policy documents + invited lectures combined cannot exceed 30% of Cat III total (UGC 2016/2018).</div>
+          <div id="patents-list"></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn-add" style="flex:1" onclick="addPatent('patent')">+ Add Patent</button>
+            <button class="btn-add" style="flex:1" onclick="addPatent('policy_document')">+ Add Policy Document</button>
+            <button class="btn-add" style="flex:1" onclick="addPatent('award')">+ Add Award</button>
+          </div>
+        </div>
+
+        <!-- LECTURES -->
+        <div id="cat3-lectures" style="display:none">
+          <div class="info-box warn" id="lecture-cap-box">ℹ Policy documents + invited lectures combined cannot exceed 30% of Cat III total (UGC 2016/2018).</div>
+          <div id="lectures-list"></div>
+          <button class="btn-add" onclick="addLecture()">+ Add Invited Lecture</button>
+        </div>
+
+        <!-- Cat III summary -->
+        <div style="margin-top:20px" id="cat3-summary-box"></div>
+
+        <div class="nav-row">
+          <button class="btn-back" onclick="goStep(2)">← Back</button>
+          <button class="btn-next" onclick="goStep(4)">Next →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: REVIEW -->
+      <div id="step-review" class="card" style="display:none">
+        <h2 style="font-size:18px;font-weight:700;border-bottom:1.5px solid #f3f4f6;padding-bottom:12px;margin-bottom:18px">Review & Result</h2>
+
+        <div id="review-scores"></div>
+        <div class="grand-total-box">
+          <p>Grand Total API Score</p>
+          <div class="total-num" id="grand-total-display">0</div>
+          <div class="total-sub" id="grand-total-sub"></div>
+        </div>
+        <div id="eligibility-box"></div>
+        <div id="cat3-review-breakdown" style="margin-top:16px"></div>
+
+        <div class="nav-row">
+          <button class="btn-back" onclick="goStep(3)">← Back</button>
+          <button class="btn-pdf" onclick="exportPDF()">⬇ Export PDF</button>
+        </div>
+      </div>
+
+    </div><!-- /view-ugc -->
+  </div><!-- /container -->
+</div><!-- /app-screen -->
+
+<script>
+// ═══════════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════════
+const CREDS = { user: 'admin', pass: 'ugc@2025' }; // ← change these
+
+function doLogin() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value.trim();
+  const err = document.getElementById('auth-error');
+  if (u === CREDS.user && p === CREDS.pass) {
+    sessionStorage.setItem('ugc_auth','1');
+    err.style.display = 'none';
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'block';
+  } else {
+    err.style.display = 'block';
+  }
+}
+function doLogout() {
+  sessionStorage.removeItem('ugc_auth');
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+}
+// Enter key on login
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('auth-screen').style.display !== 'none') doLogin();
+});
+// Check session on load
+if (sessionStorage.getItem('ugc_auth') === '1') {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+}
+
+// ═══════════════════════════════════════════════════
+// DATA TABLES
+// ═══════════════════════════════════════════════════
+const MINIMUMS = {
+  '2010': { 'Assistant Professor (Stage 1)': {cat1:75,cat2:15,cat3:10}, 'Assistant Professor (Stage 2)': {cat1:75,cat2:15,cat3:20}, 'Assistant Professor (Stage 3)': {cat1:75,cat2:15,cat3:30}, 'Associate Professor': {cat1:75,cat2:15,cat3:40}, 'Professor': {cat1:75,cat2:15,cat3:50} },
+  '2016': { 'Assistant Professor (Stage 1)': {cat1:75,cat2:15,cat3:10}, 'Assistant Professor (Stage 2)': {cat1:75,cat2:15,cat3:20}, 'Assistant Professor (Stage 3)': {cat1:75,cat2:15,cat3:30}, 'Associate Professor': {cat1:75,cat2:15,cat3:40}, 'Professor': {cat1:75,cat2:15,cat3:50} },
+  '2018': { 'Assistant Professor (Stage 1)': {cat1:75,cat2:15,cat3:10}, 'Assistant Professor (Stage 2)': {cat1:75,cat2:15,cat3:20}, 'Assistant Professor (Stage 3)': {cat1:75,cat2:15,cat3:30}, 'Associate Professor': {cat1:75,cat2:15,cat3:40}, 'Professor': {cat1:75,cat2:15,cat3:50} },
+  '2025': { 'Assistant Professor (Stage 1)': {cat1:100,cat2:0,cat3:10}, 'Assistant Professor (Stage 2)': {cat1:100,cat2:0,cat3:20}, 'Assistant Professor (Stage 3)': {cat1:100,cat2:0,cat3:30}, 'Associate Professor': {cat1:90,cat2:0,cat3:40}, 'Professor': {cat1:80,cat2:0,cat3:50} }
+};
+MINIMUMS['2013'] = MINIMUMS['2010'];
+
+const CAT1_RULES = {
+  '2010': {i:60,ii:20,iii:20,iv:25,total:120},
+  '2013': {i:60,ii:20,iii:20,iv:25,total:120},
+  '2016': {i:100,ii:30,iii:10,iv:20,total:100},
+  '2018': {i:100,ii:30,iii:10,iv:20,total:100},
+  '2025': {i:100,ii:30,iii:10,iv:20,total:100}
+};
+
+const PAPER_SCORES = {
+  'non_refereed_no_if': {single:10,two:7,first:7,joint:3},
+  'refereed_no_if':     {single:15,two:10.5,first:10.5,joint:4.5},
+  'if_below_1':         {single:20,two:14,first:14,joint:6},
+  'if_1_2':             {single:25,two:17.5,first:17.5,joint:7.5},
+  'if_2_5':             {single:30,two:21,first:21,joint:9},
+  'if_5_10':            {single:35,two:24.5,first:24.5,joint:10.5},
+  'if_above_10':        {single:40,two:28,first:28,joint:12}
+};
+
+const BOOK_SCORES = {
+  authored_international: {single:12,two:8.4,first:8.4,joint:3.6},
+  authored_national:      {single:10,two:7,first:7,joint:3},
+  chapter:                {single:5,two:3.5,first:3.5,joint:1.5},
+  editor_international:   {single:10},
+  editor_national:        {single:8},
+  translation_chapter:    {single:3,two:2.1,first:2.1,joint:0.9},
+  translation_book:       {single:8,two:5.6,first:5.6,joint:2.4}
+};
+
+const PHD_SCORES = {
+  phd_awarded_single:7, phd_awarded_joint_sup:7, phd_awarded_joint_co:7,
+  phd_submitted_single:5, phd_submitted_joint_sup:3.5, phd_submitted_joint_co:3.5,
+  mphil_single:2, mphil_joint_sup:1.4, mphil_joint_co:1.4
+};
+
+const PROJECT_SCORES = {
+  completed_major_single:10, completed_major_pi:5, completed_major_co:5,
+  completed_minor_single:5, completed_minor_pi:2.5, completed_minor_co:2.5,
+  ongoing_major_single:5, ongoing_major_pi:2.5, ongoing_major_co:2.5,
+  ongoing_minor_single:2, ongoing_minor_pi:1, ongoing_minor_co:1
+};
+
+const PATENT_SCORES = {
+  patent: {international:10,national:7},
+  policy_document: {international:10,national:7,state:4},
+  award: {international:7,national:5}
+};
+
+const LECTURE_SCORES = {
+  international_abroad:7, international_within:5, national:3, state_university:2
+};
+
+const CAT2_I = [
+  {v:'nss_ncc_officer',l:'NSS / NCC Programme Officer',p:10},
+  {v:'cultural_sports',l:'Cultural / Sports Coordinator',p:7},
+  {v:'counsellor',l:'Counsellor / Career Guidance / Mentor',p:5},
+  {v:'college_union',l:'College Union / Hostel Activities',p:3},
+  {v:'other_cocurricular',l:'Any Other Co-curricular Activity',p:2}
+];
+const CAT2_II = [
+  {v:'dean_director_hod',l:'Dean / Director / Principal / HoD',p:6},
+  {v:'warden_proctor',l:'Warden / Chief Proctor',p:5},
+  {v:'committee_coord',l:'Committee Coordinator / Convener',p:3},
+  {v:'committee_member',l:'Committee Member',p:2}
+];
+const CAT2_III = [
+  {v:'orientation',l:'Orientation / Induction Programme',p:3},
+  {v:'refresher',l:'Refresher Course',p:3},
+  {v:'short_term',l:'Short Term Course (≥ 1 week)',p:2},
+  {v:'seminar_attended',l:'Seminar / Conference Attended',p:1}
+];
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+let STATE = {
+  step: 0,
+  cat1_iii: 0,
+  papers: [],
+  books: [],
+  phd_items: [],
+  patent_items: [],
+  lectures: [],
+  cat2_items: []
+};
+
+const STEPS = ['Setup','Category I','Category II','Category III','Review'];
+
+// ═══════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════
+function getReg() { return document.getElementById('f-regulation').value; }
+function getDes() { return document.getElementById('f-designation').value; }
+function getDis() { return document.getElementById('f-discipline').value; }
+function getMins() { return (MINIMUMS[getReg()] || MINIMUMS['2018'])[getDes()] || {}; }
+function getR1()  { return CAT1_RULES[getReg()] || CAT1_RULES['2018']; }
+
+function goMode() {
+  document.getElementById('view-select').style.display = 'block';
+  document.getElementById('view-ugc').style.display = 'none';
+}
+
+function startUGC() {
+  document.getElementById('view-select').style.display = 'none';
+  document.getElementById('view-ugc').style.display = 'block';
+  goStep(0);
+  initCat1Buttons();
+  updateSetupInfo();
+}
+
+function goStep(n) {
+  STATE.step = n;
+  const ids = ['step-setup','step-cat1','step-cat2','step-cat3','step-review'];
+  ids.forEach((id,i) => document.getElementById(id).style.display = i===n ? 'block' : 'none');
+  renderStepbar();
+  if (n === 4) renderReview();
+  document.getElementById('topbar-info').textContent = getDes() + ' · UGC ' + getReg();
+  window.scrollTo(0,0);
+}
+
+function renderStepbar() {
+  const sb = document.getElementById('ugc-stepbar');
+  sb.innerHTML = STEPS.map((label, i) => {
+    const cls = i < STATE.step ? 'done' : i === STATE.step ? 'active' : 'todo';
+    const line = i < STEPS.length - 1 ? `<div class="step-line${i < STATE.step ? ' done' : ''}"></div>` : '';
+    return `<div class="step-item">
+      <div class="step-circle ${cls}">${i < STATE.step ? '✓' : i + 1}</div>
+      <span class="step-label" style="color:${cls==='active'?'#1e3a8a':cls==='done'?'#16a34a':'#9ca3af'};font-weight:${cls!=='todo'?'600':'400'}">${label}</span>
+      ${line}
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// SETUP
+// ═══════════════════════════════════════════════════
+function onRegChange() {
+  updateSetupInfo();
+  initCat1Buttons();
+  const reg = getReg();
+  document.getElementById('reg2025-note').style.display = reg === '2025' ? 'flex' : 'none';
+  document.getElementById('cat2-2025-note').style.display = reg === '2025' ? 'flex' : 'none';
+}
+
+function updateSetupInfo() {
+  const mins = getMins();
+  const reg = getReg();
+  const des = getDes();
+  document.getElementById('setup-info-box').innerHTML =
+    `ℹ For <strong>${des}</strong> under UGC ${reg} — Minimum: Cat I ≥ ${mins.cat1}, ${mins.cat2 > 0 ? 'Cat II ≥ ' + mins.cat2 + ',' : 'Cat II not mandatory,'} Cat III ≥ ${mins.cat3} pts.`;
+}
+
+// ═══════════════════════════════════════════════════
+// CAT I
+// ═══════════════════════════════════════════════════
+function initCat1Buttons() {
+  const r1 = getR1();
+  const maxIII = r1.iii;
+  const grades = [
+    ['Outstanding', maxIII],
+    ['Very Good', Math.round(maxIII*0.7)],
+    ['Good', Math.round(maxIII*0.5)],
+    ['Average', Math.round(maxIII*0.3)],
+    ['Modest', 1]
+  ];
+  const btns = document.getElementById('c1iii-btns');
+  btns.innerHTML = grades.map(([label, val]) =>
+    `<button class="score-btn${STATE.cat1_iii === val ? ' active' : ''}" onclick="setCat1iii(${val},this)">${label}<br><strong>${val} pts</strong></button>`
+  ).join('');
+}
+
+function setCat1iii(val, el) {
+  STATE.cat1_iii = val;
+  document.querySelectorAll('.score-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  calcCat1();
+}
+
+function calcCat1() {
+  const r1 = getR1();
+  const allotted = Number(document.getElementById('c1-allotted').value) || 0;
+  const undertaken = Number(document.getElementById('c1-undertaken').value) || 0;
+  const sup = Number(document.getElementById('c1-sup').value) || 0;
+  const exam = Number(document.getElementById('c1-exam').value) || 0;
+
+  const c1i   = allotted > 0 ? Math.min(Math.round((undertaken / allotted) * r1.i), r1.i) : 0;
+  const c1ii  = Math.min(Math.round(sup / 10), r1.ii);
+  const c1iii = Math.min(STATE.cat1_iii, r1.iii);
+  const c1iv  = Math.min(Math.round(exam / 10), r1.iv);
+  const total = Math.min(c1i + c1ii + c1iii + c1iv, r1.total);
+
+  document.getElementById('c1i-score').textContent   = c1i + ' pts';
+  document.getElementById('c1ii-score').textContent  = c1ii + ' pts';
+  document.getElementById('c1iii-score').textContent = c1iii + ' pts';
+  document.getElementById('c1iv-score').textContent  = c1iv + ' pts';
+  document.getElementById('cat1-total-pill').textContent = total + ' / ' + r1.total + ' pts';
+  document.getElementById('c1-total-display').textContent = total;
+  document.getElementById('c1-max-hint').textContent = '/ ' + r1.total + ' pts';
+
+  const mins = getMins();
+  document.getElementById('c1-min-hint').textContent = 'Min required: ' + (mins.cat1 || 75) + ' pts';
+  const gapBox = document.getElementById('c1-gap-box');
+  if (total < (mins.cat1 || 75)) {
+    gapBox.style.display = 'flex';
+    gapBox.innerHTML = '⚠ Need <strong>&nbsp;' + ((mins.cat1||75) - total) + ' more pts&nbsp;</strong> in Category I.';
+  } else {
+    gapBox.style.display = 'none';
+  }
+  STATE.cat1 = total;
+}
+
+function getCat1() {
+  const r1 = getR1();
+  const allotted = Number(document.getElementById('c1-allotted').value) || 0;
+  const undertaken = Number(document.getElementById('c1-undertaken').value) || 0;
+  const sup = Number(document.getElementById('c1-sup').value) || 0;
+  const exam = Number(document.getElementById('c1-exam').value) || 0;
+  const c1i   = allotted > 0 ? Math.min(Math.round((undertaken / allotted) * r1.i), r1.i) : 0;
+  const c1ii  = Math.min(Math.round(sup / 10), r1.ii);
+  const c1iii = Math.min(STATE.cat1_iii, r1.iii);
+  const c1iv  = Math.min(Math.round(exam / 10), r1.iv);
+  return Math.min(c1i + c1ii + c1iii + c1iv, r1.total);
+}
+
+// ═══════════════════════════════════════════════════
+// CAT II
+// ═══════════════════════════════════════════════════
+function addCat2Item(sec) {
+  const map = {i: CAT2_I, ii: CAT2_II, iii: CAT2_III};
+  const list = map[sec];
+  const item = { id: Date.now() + Math.random(), section: sec, activityType: list[0].v, years: 1, count: 1 };
+  STATE.cat2_items.push(item);
+  renderCat2();
+}
+
+function removeCat2Item(id) {
+  STATE.cat2_items = STATE.cat2_items.filter(i => i.id !== id);
+  renderCat2();
+}
+
+function updateCat2Item(id, field, value) {
+  const item = STATE.cat2_items.find(i => i.id === id);
+  if (item) {
+    item[field] = isNaN(value) ? value : Number(value);
+    renderCat2();
+  }
+}
+
+function scoreCat2Item(item) {
+  if (item.section === 'i') {
+    const act = CAT2_I.find(a => a.v === item.activityType);
+    return (act?.p || 0) * (item.years || 1);
+  }
+  if (item.section === 'ii') {
+    const act = CAT2_II.find(a => a.v === item.activityType);
+    return (act?.p || 0) * (item.years || 1);
+  }
+  if (item.section === 'iii') {
+    const act = CAT2_III.find(a => a.v === item.activityType);
+    const base = (act?.p || 0) * (item.count || 1);
+    return item.activityType === 'seminar_attended' ? Math.min(base, 5) : base;
+  }
+  return 0;
+}
+
+function getCat2Total() {
+  const rawI   = STATE.cat2_items.filter(i=>i.section==='i').reduce((s,i)=>s+scoreCat2Item(i),0);
+  const rawII  = STATE.cat2_items.filter(i=>i.section==='ii').reduce((s,i)=>s+scoreCat2Item(i),0);
+  const rawIII = STATE.cat2_items.filter(i=>i.section==='iii').reduce((s,i)=>s+scoreCat2Item(i),0);
+  return Math.min(Math.min(rawI,20) + Math.min(rawII,15) + Math.min(rawIII,15), 50);
+}
+
+function renderCat2() {
+  ['i','ii','iii'].forEach(sec => {
+    const map = {i:CAT2_I, ii:CAT2_II, iii:CAT2_III};
+    const list = map[sec];
+    const items = STATE.cat2_items.filter(i => i.section === sec);
+    const container = document.getElementById('cat2-' + sec + '-items');
+    container.innerHTML = items.map(item => {
+      const score = scoreCat2Item(item);
+      const isIII = sec === 'iii';
+      return `<div class="item-row">
+        <div class="item-row-header" style="cursor:default">
+          <div style="display:flex;align-items:center;flex:1;gap:10px;min-width:0">
+            <select style="flex:1;padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:13px" onchange="updateCat2Item(${item.id},'activityType',this.value)">
+              ${list.map(a => `<option value="${a.v}" ${item.activityType===a.v?'selected':''}>${a.l} (${a.p} pts)</option>`).join('')}
+            </select>
+            ${isIII
+              ? `<input type="number" min="1" value="${item.count||1}" style="width:70px;padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:13px" onchange="updateCat2Item(${item.id},'count',this.value)" placeholder="Count"/>`
+              : `<input type="number" min="1" value="${item.years||1}" style="width:70px;padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:13px" onchange="updateCat2Item(${item.id},'years',this.value)" placeholder="Years"/>`
+            }
+          </div>
+          <span class="item-score-badge" style="margin-left:10px">${score} pts</span>
+          <button class="btn-remove" onclick="removeCat2Item(${item.id})">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+  });
+  const total = getCat2Total();
+  document.getElementById('cat2-total-pill').textContent = total + ' / 50 pts';
+  document.getElementById('c2-total-display').textContent = total;
+  const mins = getMins();
+  document.getElementById('c2-min-hint').textContent = mins.cat2 > 0 ? 'Min required: ' + mins.cat2 + ' pts' : 'Not mandatory (UGC 2025)';
+}
+
+// ═══════════════════════════════════════════════════
+// CAT III — PAPERS
+// ═══════════════════════════════════════════════════
+function calcPaperScore(jt, at, dis) {
+  const base = (PAPER_SCORES[jt] || {})[at] || 0;
+  return dis === 'Science' ? +(base * 1.25).toFixed(2) : base;
+}
+
+function addPaper() {
+  STATE.papers.push({ id: Date.now()+Math.random(), title:'', journalType:'refereed_no_if', authorType:'single', score:0 });
+  renderPapers();
+}
+
+function removePaper(id) {
+  STATE.papers = STATE.papers.filter(p => p.id !== id);
+  renderPapers();
+}
+
+function updatePaper(id, field, value) {
+  const p = STATE.papers.find(p => p.id === id);
+  if (!p) return;
+  p[field] = value;
+  p.score = calcPaperScore(p.journalType, p.authorType, getDis());
+  renderPapers();
+}
+
+function renderPapers() {
+  const container = document.getElementById('papers-list');
+  const JTYPES = [
+    {v:'non_refereed_no_if',l:'UGC Listed / Non-Refereed (No IF)'},
+    {v:'refereed_no_if',l:'Peer-Reviewed / Refereed (No IF)'},
+    {v:'if_below_1',l:'Impact Factor < 1'},
+    {v:'if_1_2',l:'Impact Factor 1–2'},
+    {v:'if_2_5',l:'Impact Factor 2–5'},
+    {v:'if_5_10',l:'Impact Factor 5–10'},
+    {v:'if_above_10',l:'Impact Factor > 10'}
+  ];
+  const ATYPES = [
+    {v:'single',l:'Single Author'},
+    {v:'two',l:'Two Authors (70% each)'},
+    {v:'first',l:'First / Corresponding Author (3+ Authors)'},
+    {v:'joint',l:'Joint Author (30% share)'}
+  ];
+  container.innerHTML = STATE.papers.map((p, idx) => `
+    <div class="item-row">
+      <div class="item-row-header" onclick="toggleBody('paper-${p.id}')">
+        <div class="item-num">${idx+1}</div>
+        <span class="item-title-text">${p.title || 'Paper '+(idx+1)}</span>
+        <span class="item-score-badge">+${p.score} pts</span>
+        <button class="btn-remove" onclick="event.stopPropagation();removePaper(${p.id})">✕</button>
+      </div>
+      <div class="item-body" id="paper-${p.id}">
+        <div class="form-grid">
+          <div class="field full"><label>Paper Title (optional)</label>
+            <input type="text" value="${p.title}" placeholder="e.g. A Study on Machine Learning..." onchange="updatePaper(${p.id},'title',this.value)"/>
+          </div>
+          <div class="field"><label>Journal Type / Impact Factor</label>
+            <select onchange="updatePaper(${p.id},'journalType',this.value)">
+              ${JTYPES.map(j=>`<option value="${j.v}" ${p.journalType===j.v?'selected':''}>${j.l}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label>Author Position</label>
+            <select onchange="updatePaper(${p.id},'authorType',this.value)">
+              ${ATYPES.map(a=>`<option value="${a.v}" ${p.authorType===a.v?'selected':''}>${a.l}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px;background:#eff6ff;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;font-size:13px">
+          <span style="color:#374151">Score for this paper</span>
+          <strong style="color:#1d4ed8">${p.score} pts</strong>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  updateCat3Total();
+}
+
+// ═══════════════════════════════════════════════════
+// CAT III — BOOKS
+// ═══════════════════════════════════════════════════
+function calcBookScore(type, at) {
+  const row = BOOK_SCORES[type];
+  if (!row) return 0;
+  if (row.single !== undefined && row.two === undefined) return row.single;
+  return row[at] || 0;
+}
+
+function addBook(sec) {
+  const defType = sec === 'book' ? 'authored_national' : 'translation_chapter';
+  STATE.books.push({ id: Date.now()+Math.random(), section:sec, title:'', type:defType, authorType:'single', score:calcBookScore(defType,'single') });
+  renderBooks();
+}
+
+function removeBook(id) {
+  STATE.books = STATE.books.filter(b => b.id !== id);
+  renderBooks();
+}
+
+function updateBook(id, field, value) {
+  const b = STATE.books.find(b => b.id === id);
+  if (!b) return;
+  b[field] = value;
+  b.score = calcBookScore(b.type, b.authorType);
+  renderBooks();
+}
+
+function renderBooks() {
+  const BOOK_TYPES = [
+    {v:'authored_international',l:'Book Authored — International Publisher',sec:'book',hasAuthor:true},
+    {v:'authored_national',l:'Book Authored — National Publisher',sec:'book',hasAuthor:true},
+    {v:'chapter',l:'Chapter in Edited Book',sec:'book',hasAuthor:true},
+    {v:'editor_international',l:'Editor of Book — International Publisher',sec:'book',hasAuthor:false},
+    {v:'editor_national',l:'Editor of Book — National Publisher',sec:'book',hasAuthor:false}
+  ];
+  const TRANS_TYPES = [
+    {v:'translation_chapter',l:'Translation of Chapter / Paper',sec:'translation',hasAuthor:true},
+    {v:'translation_book',l:'Translation of Full Book',sec:'translation',hasAuthor:true}
+  ];
+  const ATYPES = [
+    {v:'single',l:'Single Author'},{v:'two',l:'Two Authors (70%)'},{v:'first',l:'First / Corresponding Author'},{v:'joint',l:'Joint Author (30%)'}
+  ];
+  const container = document.getElementById('books-list');
+  container.innerHTML = STATE.books.map((b, idx) => {
+    const types = b.section === 'book' ? BOOK_TYPES : TRANS_TYPES;
+    const curType = types.find(t => t.v === b.type);
+    const needsAuthor = curType ? curType.hasAuthor : true;
+    return `<div class="item-row">
+      <div class="item-row-header" onclick="toggleBody('book-${b.id}')">
+        <div class="item-num">${idx+1}</div>
+        <span class="item-title-text">${b.title || (b.section==='book'?'Book ':'Translation ')+(idx+1)}</span>
+        <span class="item-score-badge">+${b.score} pts</span>
+        <button class="btn-remove" onclick="event.stopPropagation();removeBook(${b.id})">✕</button>
+      </div>
+      <div class="item-body" id="book-${b.id}">
+        <div class="form-grid">
+          <div class="field full"><label>Title (optional)</label>
+            <input type="text" value="${b.title}" placeholder="Book / chapter title" onchange="updateBook(${b.id},'title',this.value)"/>
+          </div>
+          <div class="field"><label>Type</label>
+            <select onchange="updateBook(${b.id},'type',this.value)">
+              ${types.map(t=>`<option value="${t.v}" ${b.type===t.v?'selected':''}>${t.l}</option>`).join('')}
+            </select>
+          </div>
+          ${needsAuthor ? `<div class="field"><label>Author Position</label>
+            <select onchange="updateBook(${b.id},'authorType',this.value)">
+              ${ATYPES.map(a=>`<option value="${a.v}" ${b.authorType===a.v?'selected':''}>${a.l}</option>`).join('')}
+            </select>
+          </div>` : ''}
+        </div>
+        <div style="margin-top:10px;background:#f0fdf4;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;font-size:13px">
+          <span>Score</span><strong style="color:#16a34a">${b.score} pts</strong>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  updateCat3Total();
+}
+
+// ═══════════════════════════════════════════════════
+// CAT III — PHD & PROJECTS
+// ═══════════════════════════════════════════════════
+function addPhd(sec) {
+  const defType = sec === 'phd' ? 'phd_awarded_single' : 'completed_major_single';
+  const scores = sec === 'phd' ? PHD_SCORES : PROJECT_SCORES;
+  STATE.phd_items.push({ id: Date.now()+Math.random(), section:sec, title:'', type:defType, score:scores[defType]||0 });
+  renderPhd();
+}
+
+function removePhd(id) {
+  STATE.phd_items = STATE.phd_items.filter(i => i.id !== id);
+  renderPhd();
+}
+
+function updatePhd(id, field, value) {
+  const item = STATE.phd_items.find(i => i.id === id);
+  if (!item) return;
+  item[field] = value;
+  const scores = item.section === 'phd' ? PHD_SCORES : PROJECT_SCORES;
+  item.score = scores[item.type] || 0;
+  renderPhd();
+}
+
+function renderPhd() {
+  const PHD_TYPES = [
+    {v:'phd_awarded_single',l:'Ph.D. Awarded — Single Supervisor',s:10},
+    {v:'phd_awarded_joint_sup',l:'Ph.D. Awarded — Supervisor (Joint)',s:7},
+    {v:'phd_awarded_joint_co',l:'Ph.D. Awarded — Co-Supervisor (Joint)',s:7},
+    {v:'phd_submitted_single',l:'Ph.D. Submitted — Single Supervisor',s:5},
+    {v:'phd_submitted_joint_sup',l:'Ph.D. Submitted — Supervisor (Joint)',s:3.5},
+    {v:'phd_submitted_joint_co',l:'Ph.D. Submitted — Co-Supervisor (Joint)',s:3.5},
+    {v:'mphil_single',l:'M.Phil./PG Dissertation — Single',s:2},
+    {v:'mphil_joint_sup',l:'M.Phil./PG Dissertation — Supervisor',s:1.4},
+    {v:'mphil_joint_co',l:'M.Phil./PG Dissertation — Co-Supervisor',s:1.4}
+  ];
+  const PROJ_TYPES = [
+    {v:'completed_major_single',l:'Completed (>10L) — Single Investigator',s:10},
+    {v:'completed_major_pi',l:'Completed (>10L) — Principal Investigator',s:5},
+    {v:'completed_major_co',l:'Completed (>10L) — Co-Investigator',s:5},
+    {v:'completed_minor_single',l:'Completed (<10L) — Single Investigator',s:5},
+    {v:'completed_minor_pi',l:'Completed (<10L) — Principal Investigator',s:2.5},
+    {v:'completed_minor_co',l:'Completed (<10L) — Co-Investigator',s:2.5},
+    {v:'ongoing_major_single',l:'Ongoing (>10L) — Single Investigator',s:5},
+    {v:'ongoing_major_pi',l:'Ongoing (>10L) — Principal Investigator',s:2.5},
+    {v:'ongoing_major_co',l:'Ongoing (>10L) — Co-Investigator',s:2.5},
+    {v:'ongoing_minor_single',l:'Ongoing (<10L) — Single Investigator',s:2},
+    {v:'ongoing_minor_pi',l:'Ongoing (<10L) — Principal Investigator',s:1},
+    {v:'ongoing_minor_co',l:'Ongoing (<10L) — Co-Investigator',s:1}
+  ];
+  const container = document.getElementById('phd-list');
+  container.innerHTML = STATE.phd_items.map((item, idx) => {
+    const types = item.section === 'phd' ? PHD_TYPES : PROJ_TYPES;
+    return `<div class="item-row">
+      <div class="item-row-header" onclick="toggleBody('phd-${item.id}')">
+        <div class="item-num">${idx+1}</div>
+        <span class="item-title-text">${item.title || (item.section==='phd'?'PhD/MPhil ':'Project ')+(idx+1)}</span>
+        <span class="item-score-badge">+${item.score} pts</span>
+        <button class="btn-remove" onclick="event.stopPropagation();removePhd(${item.id})">✕</button>
+      </div>
+      <div class="item-body" id="phd-${item.id}">
+        <div class="form-grid">
+          <div class="field full"><label>Title (optional)</label>
+            <input type="text" value="${item.title}" placeholder="Thesis / project title" onchange="updatePhd(${item.id},'title',this.value)"/>
+          </div>
+          <div class="field full"><label>Type</label>
+            <select onchange="updatePhd(${item.id},'type',this.value)">
+              ${types.map(t=>`<option value="${t.v}" ${item.type===t.v?'selected':''}>${t.l} (${t.s} pts)</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px;background:#f0fdf4;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;font-size:13px">
+          <span>Score</span><strong style="color:#16a34a">${item.score} pts</strong>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  updateCat3Total();
+}
+
+// ═══════════════════════════════════════════════════
+// CAT III — PATENTS & AWARDS
+// ═══════════════════════════════════════════════════
+function addPatent(type) {
+  const levels = Object.keys(PATENT_SCORES[type]);
+  STATE.patent_items.push({ id: Date.now()+Math.random(), type, level:levels[0], title:'', score:PATENT_SCORES[type][levels[0]] });
+  renderPatents();
+}
+
+function removePatent(id) {
+  STATE.patent_items = STATE.patent_items.filter(i => i.id !== id);
+  renderPatents();
+}
+
+function updatePatent(id, field, value) {
+  const item = STATE.patent_items.find(i => i.id === id);
+  if (!item) return;
+  item[field] = value;
+  if (field === 'level') item.score = PATENT_SCORES[item.type][value] || 0;
+  renderPatents();
+}
+
+function renderPatents() {
+  const container = document.getElementById('patents-list');
+  container.innerHTML = STATE.patent_items.map((item, idx) => {
+    const levels = Object.keys(PATENT_SCORES[item.type]);
+    const label = {patent:'Patent', policy_document:'Policy Document', award:'Award'}[item.type];
+    return `<div class="item-row">
+      <div class="item-row-header" onclick="toggleBody('pat-${item.id}')">
+        <div class="item-num">${idx+1}</div>
+        <span class="item-title-text">[${label}] ${item.title || 'Item '+(idx+1)}</span>
+        <span class="item-score-badge">+${item.score} pts</span>
+        <button class="btn-remove" onclick="event.stopPropagation();removePatent(${item.id})">✕</button>
+      </div>
+      <div class="item-body" id="pat-${item.id}">
+        <div class="form-grid">
+          <div class="field"><label>Level</label>
+            <select onchange="updatePatent(${item.id},'level',this.value)">
+              ${levels.map(l=>`<option value="${l}" ${item.level===l?'selected':''}>${l.charAt(0).toUpperCase()+l.slice(1)} (${PATENT_SCORES[item.type][l]} pts)</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label>Title (optional)</label>
+            <input type="text" value="${item.title}" placeholder="Patent / award title" onchange="updatePatent(${item.id},'title',this.value)"/>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  updateCat3Total();
+}
+
+// ═══════════════════════════════════════════════════
+// CAT III — LECTURES
+// ═══════════════════════════════════════════════════
+function addLecture() {
+  STATE.lectures.push({ id: Date.now()+Math.random(), level:'national', title:'', score:3 });
+  renderLectures();
+}
+
+function removeLecture(id) {
+  STATE.lectures = STATE.lectures.filter(l => l.id !== id);
+  renderLectures();
+}
+
+function updateLecture(id, field, value) {
+  const item = STATE.lectures.find(l => l.id === id);
+  if (!item) return;
+  item[field] = value;
+  if (field === 'level') item.score = LECTURE_SCORES[value] || 0;
+  renderLectures();
+}
+
+function renderLectures() {
+  const LEVELS = [
+    {v:'international_abroad',l:'International (Abroad)',s:7},
+    {v:'international_within',l:'International (Within Country)',s:5},
+    {v:'national',l:'National',s:3},
+    {v:'state_university',l:'State / University',s:2}
+  ];
+  const container = document.getElementById('lectures-list');
+  container.innerHTML = STATE.lectures.map((item, idx) => `
+    <div class="item-row">
+      <div class="item-row-header" onclick="toggleBody('lec-${item.id}')">
+        <div class="item-num">${idx+1}</div>
+        <span class="item-title-text">${item.title || 'Lecture '+(idx+1)}</span>
+        <span class="item-score-badge">+${item.score} pts</span>
+        <button class="btn-remove" onclick="event.stopPropagation();removeLecture(${item.id})">✕</button>
+      </div>
+      <div class="item-body" id="lec-${item.id}">
+        <div class="form-grid">
+          <div class="field"><label>Level</label>
+            <select onchange="updateLecture(${item.id},'level',this.value)">
+              ${LEVELS.map(l=>`<option value="${l.v}" ${item.level===l.v?'selected':''}>${l.l} (${l.s} pts)</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label>Topic / Title (optional)</label>
+            <input type="text" value="${item.title}" placeholder="Lecture topic" onchange="updateLecture(${item.id},'title',this.value)"/>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  updateCat3Total();
+}
+
+// ═══════════════════════════════════════════════════
+// CAT III TOTAL & CAPS
+// ═══════════════════════════════════════════════════
+function calcCat3() {
+  const reg = getReg();
+  const papersTotal  = STATE.papers.reduce((s,p) => s + (p.score||0), 0);
+  const booksTotal   = STATE.books.reduce((s,b) => s + (b.score||0), 0);
+  const phdTotal     = STATE.phd_items.reduce((s,i) => s + (i.score||0), 0);
+  const policyTotal  = STATE.patent_items.filter(i=>i.type==='policy_document').reduce((s,i)=>s+(i.score||0),0);
+  const patentTotal  = STATE.patent_items.filter(i=>i.type!=='policy_document').reduce((s,i)=>s+(i.score||0),0);
+  const lectureTotal = STATE.lectures.reduce((s,l)=>s+(l.score||0),0);
+  const rawTotal = papersTotal + booksTotal + phdTotal + policyTotal + patentTotal + lectureTotal;
+
+  let total = rawTotal, capApplied = false, excess = 0;
+
+  if (reg === '2025') {
+    // no cap
+  } else if (reg === '2010' || reg === '2013') {
+    const maxPapers   = Math.round(rawTotal * 0.55);
+    const maxProjects = Math.round(rawTotal * 0.20);
+    const maxGuidance = Math.round(rawTotal * 0.10);
+    const maxTraining = Math.round(rawTotal * 0.15);
+    const capped = Math.min(papersTotal+booksTotal, maxPapers) + Math.min(patentTotal, maxProjects) + Math.min(phdTotal, maxGuidance) + Math.min(lectureTotal, maxTraining);
+    excess = rawTotal - capped; total = capped; capApplied = excess > 0;
+  } else {
+    const combined = policyTotal + lectureTotal;
+    const cap30 = rawTotal * 0.3;
+    if (combined > cap30) { excess = combined - cap30; total = rawTotal - excess; capApplied = true; }
+  }
+
+  return { papersTotal, booksTotal, phdTotal, patentTotal, policyTotal, lectureTotal, rawTotal, total, capApplied, excess };
+}
+
+function updateCat3Total() {
+  const c3 = calcCat3();
+  document.getElementById('cat3-total-pill').textContent = c3.total.toFixed(2) + ' pts';
+  const summary = document.getElementById('cat3-summary-box');
+  const rows = [
+    ['Research Papers', c3.papersTotal],
+    ['Books & Translation', c3.booksTotal],
+    ['PhD & Projects', c3.phdTotal],
+    ['Patents & Awards', c3.patentTotal],
+    ['Policy Documents', c3.policyTotal],
+    ['Invited Lectures', c3.lectureTotal]
+  ].filter(([,v]) => v > 0);
+
+  if (rows.length === 0) { summary.innerHTML = ''; return; }
+
+  summary.innerHTML = `<div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:14px 18px">
+    <p style="font-size:13px;font-weight:700;color:#065f46;margin-bottom:10px">Category III Summary</p>
+    ${rows.map(([l,v]) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span style="color:#374151">${l}</span><strong style="color:#16a34a">${v.toFixed(2)} pts</strong></div>`).join('')}
+    ${c3.capApplied ? `<div style="display:flex;justify-content:space-between;font-size:13px;color:#dc2626;border-top:1px solid #bbf7d0;margin-top:6px;padding-top:6px"><span>Cap Deduction</span><strong>- ${c3.excess.toFixed(2)} pts</strong></div>` : ''}
+    <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:#065f46;border-top:1px solid #bbf7d0;margin-top:6px;padding-top:6px"><span>Total</span><span>${c3.total.toFixed(2)} pts</span></div>
+  </div>`;
+}
+
+function showCat3Tab(name, el) {
+  ['papers','books','phd','patents','lectures'].forEach(t => {
+    document.getElementById('cat3-'+t).style.display = t === name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.cat3-tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════
+// REVIEW
+// ═══════════════════════════════════════════════════
+function renderReview() {
+  const cat1 = getCat1();
+  const cat2 = getCat2Total();
+  const c3 = calcCat3();
+  const cat3 = c3.total;
+  const grand = cat1 + cat2 + cat3;
+  const mins = getMins();
+  const r1 = getR1();
+  const reg = getReg();
+  const des = getDes();
+  const dis = getDis();
+  const pur = document.getElementById('f-purpose').value;
+
+  // Score bars
+  document.getElementById('review-scores').innerHTML = `
+    <div class="score-bar blue">
+      <div><div class="score-bar-label">Category I</div><div class="score-bar-sub">Min: ${mins.cat1} pts · Max: ${r1.total} pts</div>
+        <div class="progress-track" style="width:160px"><div class="progress-fill fill-blue" style="width:${Math.min((cat1/r1.total)*100,100)}%"></div></div>
+      </div>
+      <div style="text-align:right"><div class="score-bar-val">${cat1}</div><div style="font-size:12px;color:#6b7280">/ ${r1.total} pts</div></div>
+    </div>
+    <div class="score-bar indigo">
+      <div><div class="score-bar-label">Category II</div><div class="score-bar-sub">${mins.cat2>0?'Min: '+mins.cat2+' pts · ':''}Max: 50 pts</div>
+        <div class="progress-track" style="width:160px"><div class="progress-fill fill-indigo" style="width:${Math.min((cat2/50)*100,100)}%"></div></div>
+      </div>
+      <div style="text-align:right"><div class="score-bar-val">${cat2}</div><div style="font-size:12px;color:#6b7280">/ 50 pts</div></div>
+    </div>
+    <div class="score-bar green">
+      <div><div class="score-bar-label">Category III</div><div class="score-bar-sub">Min: ${mins.cat3} pts</div>
+        <div class="progress-track" style="width:160px"><div class="progress-fill fill-green" style="width:${Math.min((cat3/100)*100,100)}%"></div></div>
+      </div>
+      <div style="text-align:right"><div class="score-bar-val">${cat3.toFixed(2)}</div></div>
+    </div>
+  `;
+
+  document.getElementById('grand-total-display').textContent = grand.toFixed(2);
+  document.getElementById('grand-total-sub').textContent = des + ' · UGC ' + reg + ' · ' + dis;
+
+  // Eligibility
+  const gaps = [];
+  if (cat1 < (mins.cat1||0)) gaps.push('Category I: need ' + (mins.cat1-cat1) + ' more pts');
+  if (mins.cat2 > 0 && cat2 < mins.cat2) gaps.push('Category II: need ' + (mins.cat2-cat2) + ' more pts');
+  if (cat3 < (mins.cat3||0)) gaps.push('Category III: need ' + (mins.cat3-cat3).toFixed(2) + ' more pts');
+
+  document.getElementById('eligibility-box').innerHTML = gaps.length === 0
+    ? `<div class="info-box success">✅ <strong>Eligible</strong> for ${pur} as ${des} under UGC ${reg} regulations.</div>`
+    : `<div class="info-box danger"><div><strong>❌ Not yet eligible — Gap Analysis:</strong><ul style="margin-top:6px;padding-left:16px">${gaps.map(g=>`<li style="font-size:13px">${g}</li>`).join('')}</ul></div></div>`;
+
+  // Cat III breakdown
+  const rows = [
+    ['Research Papers', c3.papersTotal],['Books & Translation', c3.booksTotal],
+    ['PhD & Projects', c3.phdTotal],['Patents & Awards', c3.patentTotal],
+    ['Policy Documents', c3.policyTotal],['Invited Lectures', c3.lectureTotal]
+  ].filter(([,v]) => v > 0);
+
+  document.getElementById('cat3-review-breakdown').innerHTML = rows.length ? `
+    <div style="background:#f9fafb;border-radius:12px;padding:14px 18px;border:1.5px solid #e5e7eb">
+      <p style="font-size:13px;font-weight:700;color:#374151;margin-bottom:10px">Category III Breakdown</p>
+      ${rows.map(([l,v])=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;color:#374151"><span>${l}</span><strong>${v.toFixed(2)} pts</strong></div>`).join('')}
+      ${c3.capApplied?`<div style="display:flex;justify-content:space-between;font-size:13px;color:#dc2626;border-top:1px dashed #e5e7eb;margin-top:6px;padding-top:6px"><span>Cap Deduction Applied</span><strong>- ${c3.excess.toFixed(2)} pts</strong></div>`:''}
+    </div>` : '';
+}
+
+// ═══════════════════════════════════════════════════
+// PDF EXPORT
+// ═══════════════════════════════════════════════════
+function exportPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const cat1 = getCat1();
+  const cat2 = getCat2Total();
+  const c3 = calcCat3();
+  const grand = cat1 + cat2 + c3.total;
+  const mins = getMins();
+  const reg = getReg(); const des = getDes(); const dis = getDis();
+  const pur = document.getElementById('f-purpose').value;
+  const inst = document.getElementById('f-institution').value;
+
+  let y = 20;
+  const lm = 18; const rm = 192;
+
+  // Header
+  doc.setFillColor(30, 58, 138);
+  doc.rect(0, 0, 210, 36, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(18); doc.setFont('helvetica','bold');
+  doc.text('UGC API Score Report', lm, 16);
+  doc.setFontSize(10); doc.setFont('helvetica','normal');
+  doc.text('Generated on ' + new Date().toLocaleDateString('en-IN', {day:'2-digit',month:'long',year:'numeric'}), lm, 26);
+  doc.text('Academic Performance Indicator Calculator', rm, 16, {align:'right'});
+  y = 46;
+
+  // Profile
+  doc.setTextColor(30,58,138); doc.setFontSize(12); doc.setFont('helvetica','bold');
+  doc.text('Academic Profile', lm, y); y += 7;
+  doc.setTextColor(60,60,60); doc.setFontSize(10); doc.setFont('helvetica','normal');
+  const profile = [
+    ['Designation', des], ['Regulation', 'UGC ' + reg], ['Discipline', dis],
+    ['Institution', inst], ['Purpose', pur]
+  ];
+  profile.forEach(([k,v]) => {
+    doc.setFont('helvetica','bold'); doc.text(k + ':', lm, y);
+    doc.setFont('helvetica','normal'); doc.text(v, lm+45, y);
+    y += 6;
+  });
+
+  // Scores
+  y += 4;
+  doc.setFillColor(240,245,255); doc.roundedRect(lm-2, y-5, rm-lm+4, 44, 3, 3, 'F');
+  doc.setTextColor(30,58,138); doc.setFontSize(12); doc.setFont('helvetica','bold');
+  doc.text('Score Summary', lm, y); y += 7;
+  doc.setFontSize(10);
+
+  const scores = [
+    ['Category I — Teaching, Learning & Evaluation', cat1, mins.cat1, getR1().total],
+    ['Category II — Co-curricular, Extension & Admin', cat2, mins.cat2, 50],
+    ['Category III — Research & Academic Contributions', +c3.total.toFixed(2), mins.cat3, null]
+  ];
+  scores.forEach(([label, score, min, max]) => {
+    doc.setFont('helvetica','normal'); doc.setTextColor(60,60,60);
+    doc.text(label, lm, y);
+    doc.setFont('helvetica','bold');
+    doc.text(score + ' pts' + (max ? ' / ' + max : ''), rm, y, {align:'right'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(100,100,100);
+    doc.text('Min required: ' + (min || 'N/A') + ' pts', lm, y+4);
+    doc.setFontSize(10); y += 11;
+  });
+
+  // Grand total box
+  y += 4;
+  doc.setFillColor(17,24,39); doc.roundedRect(lm-2, y-4, rm-lm+4, 24, 3, 3, 'F');
+  doc.setTextColor(255,255,255); doc.setFontSize(11); doc.setFont('helvetica','normal');
+  doc.text('Grand Total API Score', lm+2, y+5);
+  doc.setFontSize(22); doc.setFont('helvetica','bold');
+  doc.text(grand.toFixed(2), rm-2, y+13, {align:'right'});
+  y += 32;
+
+  // Eligibility
+  const gaps = [];
+  if (cat1 < (mins.cat1||0)) gaps.push('Category I: need ' + (mins.cat1-cat1) + ' more pts');
+  if (mins.cat2>0 && cat2<mins.cat2) gaps.push('Category II: need '+(mins.cat2-cat2)+' more pts');
+  if (c3.total < (mins.cat3||0)) gaps.push('Category III: need '+(mins.cat3-c3.total).toFixed(2)+' more pts');
+
+  if (gaps.length === 0) {
+    doc.setFillColor(240,253,244); doc.roundedRect(lm-2, y-4, rm-lm+4, 12, 2, 2, 'F');
+    doc.setTextColor(22,101,52); doc.setFontSize(10); doc.setFont('helvetica','bold');
+    doc.text('✓ ELIGIBLE for ' + pur, lm+2, y+4);
+  } else {
+    doc.setFillColor(254,242,242); doc.roundedRect(lm-2, y-4, rm-lm+4, 8+gaps.length*6, 2, 2, 'F');
+    doc.setTextColor(185,28,28); doc.setFontSize(10); doc.setFont('helvetica','bold');
+    doc.text('✗ NOT YET ELIGIBLE — Gap Analysis:', lm+2, y+4); y += 8;
+    doc.setFont('helvetica','normal'); doc.setFontSize(9);
+    gaps.forEach(g => { doc.text('• ' + g, lm+4, y); y += 6; });
+  }
+  y += 14;
+
+  // Cat III breakdown
+  const c3rows = [
+    ['Research Papers', c3.papersTotal], ['Books & Translation', c3.booksTotal],
+    ['PhD & Projects', c3.phdTotal], ['Patents & Awards', c3.patentTotal],
+    ['Policy Documents', c3.policyTotal], ['Invited Lectures', c3.lectureTotal]
+  ].filter(([,v]) => v > 0);
+
+  if (c3rows.length) {
+    doc.setTextColor(30,58,138); doc.setFontSize(12); doc.setFont('helvetica','bold');
+    doc.text('Category III Breakdown', lm, y); y += 7;
+    doc.setFontSize(10); doc.setFont('helvetica','normal'); doc.setTextColor(60,60,60);
+    c3rows.forEach(([l,v]) => {
+      doc.text(l, lm, y);
+      doc.text(v.toFixed(2) + ' pts', rm, y, {align:'right'});
+      y += 6;
+    });
+    if (c3.capApplied) {
+      doc.setTextColor(185,28,28);
+      doc.text('Cap Deduction Applied', lm, y);
+      doc.text('- ' + c3.excess.toFixed(2) + ' pts', rm, y, {align:'right'});
+      y += 6;
+      doc.setTextColor(60,60,60);
+    }
+    doc.setFont('helvetica','bold');
+    doc.text('Total Category III', lm, y);
+    doc.text(c3.total.toFixed(2) + ' pts', rm, y, {align:'right'});
+  }
+
+  // Footer
+  doc.setTextColor(150,150,150); doc.setFontSize(8); doc.setFont('helvetica','normal');
+  doc.text('Generated by UGC API Calculator · ' + window.location.hostname, 105, 287, {align:'center'});
+  doc.text('This report is for reference only. Verify with the official UGC API guidelines.', 105, 292, {align:'center'});
+
+  doc.save('UGC_API_Score_' + des.replace(/\s+/g,'_') + '_' + reg + '.pdf');
+}
+
+// ═══════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════
+function toggleBody(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('open');
+}
+</script>
+</body>
+</html>
